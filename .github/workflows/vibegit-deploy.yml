@@ -1,0 +1,44 @@
+# Do VibeGit tạo (vibegit-workflow v1) — https://vibegit.net
+# Bấm "Deploy repo này" trong tab GitHub của VibeGit để chạy (hoặc Actions → VibeGit Deploy → Run workflow).
+# Không cần secret: GitHub cấp token OIDC cho từng lần chạy, VibeGit chỉ nhận repo bạn đã liên kết.
+name: VibeGit Deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      vibegit_run:
+        description: 'Mã lần deploy trên VibeGit (để trống khi chạy tay)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: vibegit-deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Tải mã nguồn
+        uses: actions/checkout@v4
+
+      - name: Cài Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Bật pnpm/yarn
+        run: corepack enable || true
+
+      - name: Build và deploy lên VibeGit
+        env:
+          VIBEGIT_API_URL: https://api.vigebit.com
+          VIBEGIT_RUN: ${{ inputs.vibegit_run }}
+        run: |
+          curl -fsSL "$VIBEGIT_API_URL/cli/vgit-cli.mjs" -o "$RUNNER_TEMP/vgit-cli.mjs"
+          node "$RUNNER_TEMP/vgit-cli.mjs" ci-deploy
